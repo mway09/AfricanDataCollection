@@ -1,0 +1,45 @@
+name: Deploy ADC to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build client
+        working-directory: web
+        env:
+          VITE_API_URL: ${{ vars.ADC_API_URL }}
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          test -n "$VITE_API_URL" || (echo 'Set the ADC_API_URL repository variable to the live API URL ending in /api/v1.' && exit 1)
+          npm ci
+          npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

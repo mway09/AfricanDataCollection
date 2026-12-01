@@ -1,0 +1,1 @@
+# Initial schema migration`n`nThis initial revision defines the full PostgreSQL-oriented SQLAlchemy schema in `app/models.py` and creates/drops it through Alembic using the active connection. Set `ADC_DATABASE_URL` to a PostgreSQL URL before applying to PostgreSQL. Use `alembic upgrade head` from `backend/`.
