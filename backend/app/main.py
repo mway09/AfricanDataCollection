@@ -21,6 +21,8 @@ DATABASE_URL = os.getenv("ADC_DATABASE_URL")
 DB_PATH = Path(os.getenv("ADC_DB_PATH", ROOT / "data" / "adc.sqlite3"))
 AUDIO_DIR = Path(os.getenv("ADC_AUDIO_DIR", ROOT / "data" / "audio"))
 BATCH_DIR = Path(os.getenv("ADC_BATCH_DIR", ROOT / "data" / "batches"))
+ALLOW_AUDIO_UPLOADS = os.getenv("ADC_ALLOW_AUDIO_UPLOADS", "true").strip().lower() in {"1", "true", "yes"}
+ALLOW_DATASET_PUBLISH = os.getenv("ADC_ALLOW_DATASET_PUBLISH", "true").strip().lower() in {"1", "true", "yes"}
 TOKEN_KEY = os.getenv("ADC_TOKEN_SECRET", "local-development-secret-change-before-sharing").encode()
 password_hasher = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 app = FastAPI(title="African Data Collection API", version="0.1.0", description="Local-first API for African language sentence and speech data.")
@@ -175,7 +177,7 @@ class SentenceIn(BaseModel): text:str=Field(min_length=1,max_length=2000); engli
 class ConsentIn(BaseModel): scope:str; granted:bool
 class Decision(BaseModel): decision:str; reason:str|None=None; comment:str|None=None
 @app.get("/api/v1/health")
-def health(): return {"status":"ok","database":"postgresql-local" if DATABASE_URL else "sqlite-local","version":"0.1.0"}
+def health(): return {"status":"ok","database":"postgresql" if DATABASE_URL else "sqlite-local","audio_uploads":ALLOW_AUDIO_UPLOADS,"dataset_publishing":ALLOW_DATASET_PUBLISH,"version":"0.1.0"}
 @app.post("/api/v1/setup")
 def setup(payload:Login):
     with db() as c:
@@ -313,6 +315,8 @@ def assign(user_id:str,sentence_id:str,kind:str="RECORD_SENTENCE",admin=Depends(
     return {"id":aid,"status":"assigned"}
 @app.post("/api/v1/recordings/{assignment_id}/upload")
 async def upload(assignment_id:str,request:Request,user=Depends(require("RECORD_SENTENCES"))):
+    if not ALLOW_AUDIO_UPLOADS:
+        raise HTTPException(503,"Audio uploads are paused until durable cloud audio storage is connected. Your recording was not saved.")
     if request.headers.get("content-type", "").split(";")[0] not in {"audio/wav","audio/x-wav","audio/wave"}: raise HTTPException(415,"Upload a WAV file")
     data=await request.body()
     if len(data)>25*1024*1024: raise HTTPException(413,"Audio file exceeds 25 MB")
@@ -400,6 +404,8 @@ def admin_dataset_batches(user=Depends(require("ADMIN"))):
 
 @app.post("/api/v1/datasets/batches/{language_id}/publish")
 def publish_dataset_batch(language_id:str,user=Depends(require("ADMIN"))):
+    if not ALLOW_DATASET_PUBLISH:
+        raise HTTPException(503,"Dataset publishing is paused until durable audio and batch-file storage is connected.")
     with db() as c: language=c.execute("SELECT id,name,iso_code FROM languages WHERE id=?",(language_id,)).fetchone()
     if not language: raise HTTPException(404,"Language project not found")
     ready=_new_batch_records(language_id)

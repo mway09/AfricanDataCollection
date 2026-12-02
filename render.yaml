@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: african-data-collection-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: set -e; test -n "$ADC_DATABASE_URL" || { echo 'ADC_DATABASE_URL is required; connect a persistent PostgreSQL database before starting.'; exit 1; }; alembic upgrade head; uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ADC_DATABASE_URL
+        sync: false
+      - key: ADC_TOKEN_SECRET
+        generateValue: true
+      - key: ADC_CORS_ORIGINS
+        value: https://mway09.github.io
+      - key: ADC_ALLOW_AUDIO_UPLOADS
+        value: "false"
+      - key: ADC_ALLOW_DATASET_PUBLISH
+        value: "false"
