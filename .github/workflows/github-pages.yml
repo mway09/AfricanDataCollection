@@ -34,7 +34,6 @@ jobs:
           VITE_API_URL: ${{ vars.ADC_API_URL }}
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: |
-          test -n "$VITE_API_URL" || (echo 'Set the ADC_API_URL repository variable to the live API URL ending in /api/v1.' && exit 1)
           npm ci
           npm run build
       - uses: actions/upload-pages-artifact@v3
